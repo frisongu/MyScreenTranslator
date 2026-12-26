@@ -4,6 +4,7 @@ import Translation
 enum TranslationError: LocalizedError {
     case emptyInput
     case invalidResponse
+    case invalidResponseDetail(String)
     case missingGeminiAPIKey
     case applePackNotInstalled(String)
     case appleUnsupportedOnOS
@@ -16,6 +17,8 @@ enum TranslationError: LocalizedError {
             return "Không có văn bản để dịch."
         case .invalidResponse:
             return "Phản hồi từ dịch vụ dịch không hợp lệ."
+        case .invalidResponseDetail(let detail):
+            return "Phản hồi từ dịch vụ dịch không hợp lệ: \(detail)"
         case .missingGeminiAPIKey:
             return "Bạn chưa nhập Gemini API Key trong mục Cài đặt."
         case .applePackNotInstalled(let pair):
@@ -302,14 +305,16 @@ final class TranslationService {
         }
 
         guard let jsonText = extractTextFromInteractionsResponse(data) else {
-            throw TranslationError.invalidResponse
+            let preview = String(data: data, encoding: .utf8).map { String($0.prefix(180)) } ?? "empty"
+            throw TranslationError.invalidResponseDetail("Không tìm thấy văn bản trong phản hồi (\(preview))")
         }
 
+        let cleaned = cleanJSONFence(jsonText)
         guard
-            let payloadData = cleanJSONFence(jsonText).data(using: .utf8),
+            let payloadData = cleaned.data(using: .utf8),
             let decoded = try? JSONDecoder().decode(GeminiTranslationPayload.self, from: payloadData)
         else {
-            throw TranslationError.invalidResponse
+            throw TranslationError.invalidResponseDetail("JSON trả về sai định dạng (\(String(cleaned.prefix(180))))")
         }
 
         var results = texts
@@ -325,15 +330,60 @@ final class TranslationService {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }
+
+        // 1. Convenience top-level shortcut
         if let outputText = obj["output_text"] as? String, !outputText.isEmpty {
             return outputText
         }
+
+        // 2. Interactions API current schema: steps -> model_output -> content[] -> text
+        if let steps = obj["steps"] as? [[String: Any]] {
+            for step in steps.reversed() {
+                let type = step["type"] as? String
+                if type == "model_output" || type == nil {
+                    if let text = extractTextFromContentArray(step["content"]) {
+                        return text
+                    }
+                    if let text = step["text"] as? String, !text.isEmpty {
+                        return text
+                    }
+                }
+            }
+        }
+
+        // 3. Interactions API outputs array (direct text or nested content[])
         if let outputs = obj["outputs"] as? [[String: Any]] {
             for item in outputs.reversed() {
                 if let text = item["text"] as? String, !text.isEmpty {
                     return text
                 }
+                if let text = extractTextFromContentArray(item["content"]) {
+                    return text
+                }
             }
+        }
+
+        // 4. Fallback for candidates[].content.parts[].text
+        if let candidates = obj["candidates"] as? [[String: Any]],
+           let first = candidates.first,
+           let content = first["content"] as? [String: Any],
+           let parts = content["parts"] as? [[String: Any]] {
+            let joined = parts.compactMap { $0["text"] as? String }.joined()
+            if !joined.isEmpty { return joined }
+        }
+
+        return nil
+    }
+
+    private func extractTextFromContentArray(_ raw: Any?) -> String? {
+        guard let content = raw as? [[String: Any]] else { return nil }
+        let texts = content.compactMap { block -> String? in
+            if let t = block["type"] as? String, t != "text" { return nil }
+            guard let text = block["text"] as? String, !text.isEmpty else { return nil }
+            return text
+        }
+        if !texts.isEmpty {
+            return texts.joined()
         }
         return nil
     }
