@@ -1,0 +1,33 @@
+# Xcode & build outputs
+*.xcodeproj/
+*.xcworkspace/
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+
+# macOS / editor
+.DS_Store
+*.swp
+*~
+xcuserdata/
+*.xcuserdatad/
+*.xccheckout
+*.moved-aside
+*.hmap
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.perspectivev3
+!default.perspectivev3
+
+# Swift Package Manager
+.swiftpm/
+.build/
+
+# Python cache
+__pycache__/
+*.pyc

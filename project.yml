@@ -1,0 +1,52 @@
+name: MyScreenTranslator
+options:
+  bundleIdPrefix: com.myscreentranslator
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: vi
+  createIntermediateGroups: true
+  xcodeVersion: "16.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+
+targets:
+  MyScreenTranslator:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: MyScreenTranslator
+        excludes:
+          - "**/*.md"
+          - "App/Info.plist"
+          - "App/Assets.xcassets"
+          - "App/Assets.xcassets/**"
+    resources:
+      - path: MyScreenTranslator/App/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_NAME: MyScreenTranslator
+        PRODUCT_BUNDLE_IDENTIFIER: com.myscreentranslator.app
+        INFOPLIST_FILE: MyScreenTranslator/App/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_EMIT_LOC_STRINGS: "NO"
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+        SUPPORTS_MACCATALYST: "NO"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+    scheme:
+      testTargets: []

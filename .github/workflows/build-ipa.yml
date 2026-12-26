@@ -1,0 +1,74 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    name: Build My Screen Translator (.ipa)
+    runs-on: macos-26
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned Release app for iOS/iPadOS device
+        run: |
+          xcodebuild build \
+            -project MyScreenTranslator.xcodeproj \
+            -scheme MyScreenTranslator \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            ONLY_ACTIVE_ARCH=NO
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/MyScreenTranslator.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: App bundle not found at $APP_PATH"
+            find build -maxdepth 5
+            exit 1
+          fi
+          rm -rf build/Payload build/MyScreenTranslator.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          # Remove any stale embedded provisioning or signatures if present
+          rm -rf build/Payload/MyScreenTranslator.app/_CodeSignature
+          rm -f build/Payload/MyScreenTranslator.app/embedded.mobileprovision
+          # Minimal zip packaging -> valid unsigned .ipa for SideStore / AltStore / Sideloadly
+          cd build && zip -qry MyScreenTranslator.ipa Payload
+          ls -lh build/MyScreenTranslator.ipa 2>/dev/null || ls -lh MyScreenTranslator.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyScreenTranslator-iOS-IPA
+          path: build/MyScreenTranslator.ipa
+          retention-days: 30
+          if-no-files-found: error
